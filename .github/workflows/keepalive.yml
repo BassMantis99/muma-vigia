@@ -1,0 +1,17 @@
+# Evita que GitHub apague el cron tras 60 días sin actividad (repos públicos).
+name: Keepalive
+on:
+  schedule:
+    - cron: "0 12 1 * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  keepalive:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          date -u +%FT%TZ > .keepalive
+          git config user.name vigia-bot; git config user.email vigia-bot@users.noreply.github.com
+          git add .keepalive; git commit -m "keepalive"; git push

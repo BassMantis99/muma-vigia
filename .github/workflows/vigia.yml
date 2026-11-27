@@ -1,0 +1,30 @@
+# Vigía externo de Muma (MUM-571). Falla el job => GitHub avisa por correo.
+# Apagar: Actions > "Vigía Muma" > ... > Disable workflow.
+name: Vigía Muma
+on:
+  # schedule:              # se activa cuando /api/health sea accesible sin login (ver README)
+  #   - cron: "7,37 * * * *"
+  workflow_dispatch:
+    inputs:
+      url:
+        description: "URL a chequear (para pruebas de fallo forzado)"
+        default: "https://paperclip.mumach.ai/api/health"
+permissions:
+  contents: read
+jobs:
+  salud:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Dos chequeos seguidos de /api/health
+        env:
+          URL: ${{ inputs.url || 'https://paperclip.mumach.ai/api/health' }}
+        run: |
+          ok() { body=$(curl -s --max-time 20 -w '\n%{http_code}' "$URL") || return 1
+                 code=$(tail -n1 <<<"$body"); echo "HTTP $code"
+                 [ "$code" = 200 ] && grep -q '"status":"ok"' <<<"$body"; }
+          ok && { echo "Muma responde."; exit 0; }
+          echo "Chequeo 1 falló; reintento en 90 s"; sleep 90
+          ok && { echo "Muma responde (2º intento)."; exit 0; }
+          echo "::error::Muma NO responde en $URL (2 chequeos seguidos). Revisar Mac miniserver (FileVault / corte de luz)."
+          exit 1
